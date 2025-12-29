@@ -1,19 +1,22 @@
-; kernel.asm - simple kernel that prints a message
-; Assemble: nasm -f bin kernel.asm -o bin/kernel.bin
+; kernel.asm
+; nasm -f bin kernel.asm -o bin/kernel.bin
 
-org 0x8000                ; must match bootloader jump
+org 0x8000
+bits 32
+
+kernel_size db 3    ; total sectors including first
 
 start:
-    mov si, msg
-.print:
-    lodsb
-    cmp al, 0
-    je $
-    mov ah, 0x0E
-    int 0x10
-    jmp .print
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
 
-msg db 'Kernel loaded dynamically!',0
+    mov edi, 0xB8000
+    mov eax, 0x1F4B1F4F  ; 'OK' in top-left
+    stosd
 
-; pad to multiple of 512 bytes if necessary
-times 512*3-($-$$) db 0    ; pad to 3 sectors
+hang:
+    hlt
+    jmp hang
+
+times 512*3-($-$$) db 0

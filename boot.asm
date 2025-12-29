@@ -1,7 +1,8 @@
-; boot.asm - simple bootloader with dynamic kernel loading
-; Assemble: nasm -f bin boot.asm -o bin/boot.bin
+; boot.asm
+; nasm -f bin boot.asm -o bin/boot.bin
 
-org 0x7C00          ; Boot sector address
+org 0x7C00
+bits 16
 
 start:
     cli
@@ -10,58 +11,85 @@ start:
     mov es, ax
     mov ss, ax
     mov sp, 0x7C00
-    sti
 
-    ; Print bootloader message
-    mov si, boot_msg
-.print_char:
-    lodsb
-    cmp al, 0
-    je .load_kernel
-    mov ah, 0x0E
-    int 0x10
-    jmp .print_char
+    ; Enable A20
+    in al, 0x92
+    or al, 2
+    out 0x92, al
 
-; -------------------------------
-; Load kernel dynamically
-; -------------------------------
-.load_kernel:
-    mov si, kernel_sectors   ; pointer to kernel sector count
-    lodsb                     ; load number of sectors into al
-    mov cl, al                ; save sector count in cl
+    ; ----------------------------
+    ; Load FIRST kernel sector (sector 2)
+    ; ----------------------------
+    mov dl, 0x00        ; floppy (0x80 = HDD)
+    mov ch, 0
+    mov dh, 0
+    mov cl, 2
+    mov bx, 0x8000
+    call read_sector
 
-    mov bx, 0x8000            ; memory address to load kernel
-    mov dh, 0                 ; head
-    mov dl, [boot_drive]      ; boot drive
-    mov ch, 0                 ; cylinder
-    mov cl, 2                 ; start reading at sector 2
+    ; Get kernel size (first byte)
+    mov si, 0x8000
+    mov al, [si]       ; kernel_size
+    dec al             ; first sector already loaded
+    jz enter_pm
 
-.read_sector:
-    mov ah, 0x02              ; BIOS read sectors
-    mov al, 1                 ; read 1 sector at a time
+    ; ----------------------------
+    ; Load remaining sectors dynamically
+    ; ----------------------------
+    mov bx, 0x8200
+    mov cl, 3          ; second sector
+load_loop:
+    call read_sector
+    add bx, 512
+    inc cl
+    dec al
+    jnz load_loop
+
+enter_pm:
+    ; Load GDT
+    lgdt [gdt_desc]
+
+    ; Enter protected mode
+    mov eax, cr0
+    or eax, 1
+    mov cr0, eax
+
+    ; Far jump to protected mode entry
+    jmp 0x08:pm_entry
+
+read_sector:
+    mov ah, 0x02
+    mov al, 1
     int 0x13
-    jc .disk_error
-    add bx, 512               ; move memory pointer for next sector
-    dec cl                     ; decrease remaining sectors
-    jnz .read_sector
+    jc $               ; halt if disk error
+    ret
 
-    jmp 0x0000:0x8000         ; jump to kernel
+; ----------------------------
+; GDT
+; ----------------------------
+gdt_start:
+    dq 0x0000000000000000
+    dq 0x00CF9A000000FFFF
+    dq 0x00CF92000000FFFF
+gdt_end:
 
-.disk_error:
-    mov si, err_msg
-.print_err:
-    lodsb
-    cmp al, 0
-    je $
-    mov ah, 0x0E
-    int 0x10
-    jmp .print_err
+gdt_desc:
+    dw gdt_end - gdt_start - 1
+    dd gdt_start
 
-boot_msg db 'Bootloader running...',0
-err_msg  db 'Disk read error!',0
-boot_drive db 0             ; BIOS sets this in DL
-kernel_sectors db 3         ; number of sectors in kernel (can change)
+; ----------------------------
+; Protected mode entry
+; ----------------------------
+bits 32
+pm_entry:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov ss, ax
+    mov esp, 0x90000
 
-; Boot signature
+    ; Jump to kernel code, skip first size byte
+    jmp 0x8001
+
 times 510-($-$$) db 0
 dw 0xAA55
