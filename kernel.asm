@@ -1,7 +1,7 @@
-; kernel.asm - simple kernel for testing
-; NASM syntax, assemble: nasm -f bin kernel.asm -o bin/kernel.bin
+; kernel.asm - simple kernel that prints a message
+; Assemble: nasm -f bin kernel.asm -o bin/kernel.bin
 
-org 0x8000          ; same address bootloader loads it to
+org 0x8000                ; must match bootloader jump
 
 start:
     mov si, msg
@@ -13,4 +13,7 @@ start:
     int 0x10
     jmp .print
 
-msg db 'Hello from Kernel!',0
+msg db 'Kernel loaded dynamically!',0
+
+; pad to multiple of 512 bytes if necessary
+times 512*3-($-$$) db 0    ; pad to 3 sectors

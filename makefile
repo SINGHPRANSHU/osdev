@@ -5,12 +5,13 @@ IMG = $(BIN_DIR)/disk.img
 
 all: $(BOOT) $(KERNEL) $(IMG)
 
-$(BOOT): boot.asm
+$(BIN_DIR):
 	mkdir -p $(BIN_DIR)
+
+$(BOOT): boot.asm | $(BIN_DIR)
 	nasm -f bin boot.asm -o $(BOOT)
 
-$(KERNEL): kernel.asm
-	mkdir -p $(BIN_DIR)
+$(KERNEL): kernel.asm | $(BIN_DIR)
 	nasm -f bin kernel.asm -o $(KERNEL)
 
 $(IMG): $(BOOT) $(KERNEL)
@@ -18,7 +19,7 @@ $(IMG): $(BOOT) $(KERNEL)
 	dd if=/dev/zero of=$(IMG) bs=512 count=2880
 	# Write bootloader
 	dd if=$(BOOT) of=$(IMG) bs=512 count=1 conv=notrunc
-	# Write kernel after bootloader (sector 2)
+	# Write kernel after bootloader
 	dd if=$(KERNEL) of=$(IMG) bs=512 seek=1 conv=notrunc
 
 clean:
