@@ -1,86 +1,119 @@
-; kernel.asm - simple multi-line VGA kernel with correct newline
-; nasm -f bin kernel.asm -o bin/kernel.bin
+; kernel.asm - VGA routines + kernel entry
+; nasm -f elf32 kernel.asm -o bin/kernel.asm.o
 
+bits 32
+global kernel_entry
+extern kernel_main
+
+; ----------------------------
+; Kernel entry stub
+; ----------------------------
+kernel_entry:
+    mov esp, 0x90000        ; set stack
+    call clear_screen        ; clear VGA screen
+    call kernel_main         ; call C kernel
+
+.hang:
+    cli
+    hlt
+    jmp .hang
+
+; ----------------------------
+; VGA routines
+; ----------------------------
 global clear_screen
 global kprint_string
 global kprint_char
-
-
-;section .text
-bits 32
-
 global kprint_string_c
+
+global kprint_at
+kprint_at:
+    ; stack: [esp] ret, [esp+4] str, [esp+8] row, [esp+12] col
+    push ebp
+    mov ebp, esp
+
+    ; get arguments
+    mov esi, [ebp + 8]   ; str
+    mov edx, [ebp + 12]  ; row
+    mov ecx, [ebp + 16]  ; col
+
+    ; save current DS
+    push ds
+    mov ax, 0x10         ; data segment selector (adjust to your GDT)
+    mov ds, ax
+
+    mov edi, 0xB8000
+    mov eax, edx
+    imul eax, 80
+    add eax, ecx
+    shl eax, 1
+    add edi, eax
+
+.next_char_at:
+    lodsb
+    cmp al, 0
+    je .done
+    mov ah, 0x0F
+    stosw
+    jmp .next_char_at
+
+.done:
+    pop ds
+    pop ebp
+    ret
+
+
+
+
 kprint_string_c:
-    mov esi, [esp + 4] ; get argument from stack
+    mov esi, [esp + 4]  ; get argument from stack
     call kprint_string
     ret
 
-
-
 clear_screen:
-    mov edi, 0xB8000      ; VGA memory
-    mov ecx, 2000          ; number of characters
-    mov al, ' '            ; space character
-    mov ah, 0x0F           ; white on black
+    mov edi, 0xB8000
+    mov ecx, 2000        ; 80*25 characters
+    mov al, ' '
+    mov ah, 0x0F
 .clear_loop:
-    stosw                   ; write character + attribute
+    stosw
     loop .clear_loop
-    mov dword [cursor], 0   ; reset cursor to top-left
+    mov dword [cursor], 0
     ret
-; -------------------------------
-; kprint_string: print null-terminated string
-; expects pointer in SI
-; -------------------------------
+
 kprint_string:
     pusha
 .next_char:
-    lodsb                ; load byte from DS:SI into AL
+    lodsb
     cmp al, 0
     je .done
-    cmp al, 10           ; newline?
+    cmp al, 10
     je .newline
     call kprint_char
     jmp .next_char
 .newline:
-    mov eax, [cursor]    ; current cursor
+    mov eax, [cursor]
     xor edx, edx
-    mov ecx, 160         ; bytes per row
-    div ecx              ; eax = current row, edx = column
-    inc eax               ; next row
-    mul ecx              ; eax = next row start offset
+    mov ecx, 160
+    div ecx
+    inc eax
+    mul ecx
     mov [cursor], eax
     jmp .next_char
 .done:
     popa
     ret
 
-; -------------------------------
-; kprint_char: print single character to VGA memory
-; uses AL as character
-; -------------------------------
 kprint_char:
     pusha
     mov edi, 0xB8000
     add edi, [cursor]
-    mov ah, 0x0F         ; white on black
-    stosw                 ; write character+attribute
-    add dword [cursor], 2 ; move cursor to next column
+    mov ah, 0x0F
+    stosw
+    add dword [cursor], 2
     popa
     ret
 
-; -------------------------------
-; Data
-; -------------------------------
-
-
-;msg1    db 'Hello, Kernel!', 10, 0
-;msg2    db 'This is line 2', 10, 0
-;msg3    db 'Protected mode works!', 10, 0
 
 section .data
-cursor  dd 0
-
-; -------------------------------
-; Pad to 3 sectors
-; -------------------------------
-; times 512*3-($-$$) db 0
+cursor dd 0

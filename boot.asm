@@ -1,4 +1,4 @@
-; boot.asm
+; boot.asm - loads kernel and enters protected mode
 ; nasm -f bin boot.asm -o bin/boot.bin
 
 org 0x7C00
@@ -86,9 +86,9 @@ pm_entry:
     mov ds, ax
     mov es, ax
     mov ss, ax
-    mov esp, 0x90000
+    mov esp, 0x90000       ; set stack for kernel
 
-    ; Jump to kernel code, skip first size byte
+    ; Jump to kernel_entry in ASM
     jmp 0x8001
 
 times 510-($-$$) db 0
