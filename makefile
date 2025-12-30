@@ -10,7 +10,7 @@ LD = x86_64-elf-ld
 OBJCOPY = x86_64-elf-objcopy
 NASM = nasm
 
-CFILES = kernel.c keyboard.c vga.c heap.c
+CFILES = kernel.c keyboard.c
 COBJS  = $(patsubst %.c,$(BIN)/%.o,$(CFILES))
 
 .PHONY: all clean run

@@ -12,14 +12,15 @@ extern void kprint_string_c(const char* str);
 extern void kprint_at(const char* str, uint32_t row, uint32_t col);
 
 // C routines
-void print_hello_3_times(void);
 char kbd_get_scancode(void);
 char scancode_to_ascii(uint8_t sc);
+void keyboard_poll(void); 
+
 
 void delay_ms(unsigned int ms);
 
 
-void* kmalloc(size_t size);
+// void* kmalloc(size_t size);
 
 // I/O ports
 static inline uint8_t inb(uint16_t port) {
@@ -37,15 +38,10 @@ static inline void io_wait(void) {
 extern uint8_t kernel_heap[HEAP_SIZE];
 extern size_t heap_index;
 
+#define MAX_KEYS 128
+extern uint8_t key_state[MAX_KEYS];  // 0 = up, 1 = down
+
 #define KBD_PORT 0x60
 
-typedef struct Box {
-    unsigned int height;
-    unsigned int width;
-    unsigned int x;
-    unsigned int y;
-} Box;
-
-Box* NewBox(unsigned int h, unsigned int w, unsigned int x, unsigned int y);
 
 #endif

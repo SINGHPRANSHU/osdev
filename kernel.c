@@ -12,15 +12,31 @@ void kernel_main(void) {
     int ball_dx = 1;
     int ball_dy = 1;
 
+    int won = 0;
+
     kprint_at("starting kernel", 10, 0);
 
     delay_ms(500000);
 
 
+ 
 
     while (1) {
         clear_screen();
+       
+        switch(won) {
+            case 0:
+                kprint_at("GAME ON", 0, 40);
+                break;
+            case 1:
+                kprint_at("P1 won last game", 0, 40);
+                break;
+            case 2:
+                kprint_at("P2 won last game", 0, 40);
+                break;
+        }
 
+        
         // Player 1 paddle
         for (int i = player1y; i < player1y + h; i++) {
             kprint_at("H", i, 0);
@@ -40,31 +56,39 @@ void kernel_main(void) {
             ball_dy = -ball_dy;
 
         // Paddle collision
-        if (ball_x == 1 && ball_y >= player1y && ball_y < player1y + h)
+        if (ball_x == 1 && ball_y >= player1y && ball_y < player1y + h) {
             ball_dx = 1;
+        }
+            
 
-        if (ball_x == 78 && ball_y >= player2y && ball_y < player2y + h)
+        if (ball_x == 78 && ball_y >= player2y && ball_y < player2y + h) {
             ball_dx = -1;
+        }
+            
 
         // Reset ball if missed
         if (ball_x <= 0 || ball_x >= 79) {
             ball_x = 40;
             ball_y = 12;
+            if (ball_dx == 1) {
+                won = 1;
+            } else {
+                won = 2;
+            }
             ball_dx = -ball_dx;
         }
 
         // Draw ball
         kprint_at("O", ball_y, ball_x);
 
-        // Input
-        uint8_t sc = kbd_get_scancode();
-        char c = scancode_to_ascii(sc);
 
-        if (c == 'w' && player1y > 0) player1y--;
-        if (c == 's' && player1y < 20) player1y++;
+        keyboard_poll();  // update key states
 
-        if (c == 'i' && player2y > 0) player2y--;
-        if (c == 'k' && player2y < 20) player2y++;
+        if (key_state[0x11] && player1y > 0) player1y--;   // 'w'
+        if (key_state[0x1F] && player1y < 20) player1y++;  // 's'
+
+        if (key_state[0x17] && player2y > 0) player2y--;   // 'i'
+        if (key_state[0x25] && player2y < 20) player2y++;  // 'k'
 
         delay_ms(15000);
     }
@@ -77,6 +101,3 @@ void delay_ms(unsigned int ms) {
         asm volatile("nop");
     }
 }
-
-
-
