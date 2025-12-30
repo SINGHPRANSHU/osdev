@@ -13,7 +13,7 @@ void kernel_main(void) {
 
     clear_screen();
 
-    // Box* B = NewBox(1,1,1,1)
+    // Box* b = NewBox(1,1,1,1);
     // if (b == 0) {
     //     kprint_at("malloc did not work", 10, 10);
     // }
